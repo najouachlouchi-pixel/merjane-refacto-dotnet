@@ -14,14 +14,14 @@ namespace Refacto.DotNet.Controllers.Entities
         [Column("lead_time")]
         public int LeadTime { get; set; }
 
-        [Column("available")]
-        public int Available { get; set; }
+        [Column("available_qty")]
+        public int AvailableQty { get; set; }
 
         [Column("type")]
-        public string? Type { get; set; }
+        public ProductType? Type { get; set; }
 
         [Column("name")]
-        public string? Name { get; set; }
+        public string Name { get; set; }
 
         [Column("expiry_date")]
         public DateTime? ExpiryDate { get; set; }
