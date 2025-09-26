@@ -5,54 +5,77 @@ namespace Refacto.DotNet.Controllers.Services.Impl
 {
     public class ProductService
     {
-        private readonly INotificationService _ns;
-        private readonly AppDbContext _ctx;
+        private readonly INotificationService _notificationService;
+        private readonly AppDbContext _context;
 
-        public ProductService(INotificationService ns, AppDbContext ctx)
+        public ProductService(INotificationService notificationService, AppDbContext context)
         {
-            _ns = ns;
-            _ctx = ctx;
+            _notificationService = notificationService;
+            _context = context;
         }
-
-        public void NotifyDelay(int leadTime, Product p)
+        public void HandleSeasonalProduct(Product product)
         {
-            p.LeadTime = leadTime;
-            _ = _ctx.SaveChanges();
-            _ns.SendDelayNotification(leadTime, p.Name);
-        }
+            var now = DateTime.UtcNow;
 
-        public void HandleSeasonalProduct(Product p)
-        {
-            if (DateTime.Now.AddDays(p.LeadTime) > p.SeasonEndDate)
+            bool inSeason = product.SeasonStartDate <= now && product.SeasonEndDate >= now;
+
+            if (inSeason)
             {
-                _ns.SendOutOfStockNotification(p.Name);
-                p.Available = 0;
-                _ = _ctx.SaveChanges();
-            }
-            else if (p.SeasonStartDate > DateTime.Now)
-            {
-                _ns.SendOutOfStockNotification(p.Name);
-                _ = _ctx.SaveChanges();
+                if (product.Available > 0)
+                {
+                    UpdateProductAvailability(product, -1);
+                }
+                else
+                {
+                    var expectedRestockDate = now.AddDays(product.LeadTime);
+
+                    if (expectedRestockDate <= product.SeasonEndDate)
+                    {
+                        _notificationService.SendDelayNotification(product.LeadTime, product.Name);
+                        UpdateProductAvailability(product, 0);
+                    }
+                    else
+                    {
+                        _notificationService.SendOutOfStockNotification(product.Name);
+                    }
+                }
             }
             else
             {
-                NotifyDelay(p.LeadTime, p);
+                _notificationService.SendOutOfStockNotification(product.Name);
             }
         }
 
+        public void HandleNormalProduct(Product product)
+        {
+            if (product.Available > 0)
+            {
+                UpdateProductAvailability(product, -1);
+            }
+            else if (product.LeadTime > 0)
+            {
+                _notificationService.SendDelayNotification(product.LeadTime, product.Name);
+            }
+        }
+        
         public void HandleExpiredProduct(Product p)
         {
-            if (p.Available > 0 && p.ExpiryDate > DateTime.Now)
+            if (p.Available > 0 && p.ExpiryDate > DateTime.UtcNow)
             {
-                p.Available -= 1;
-                _ = _ctx.SaveChanges();
+                UpdateProductAvailability(p, -1);
             }
             else
             {
-                _ns.SendExpirationNotification(p.Name, (DateTime)p.ExpiryDate);
-                p.Available = 0;
-                _ = _ctx.SaveChanges();
+                _notificationService.SendExpirationNotification(p.Name, (DateTime)p.ExpiryDate);
+                UpdateProductAvailability(p, 0);
             }
+        }
+
+        private void UpdateProductAvailability(Product product, int change)
+        {
+            product.Available += change;
+            _context.Entry(product).State = Microsoft.EntityFrameworkCore.EntityState.Modified;
+            _ = _context.SaveChanges();
         }
     }
 }

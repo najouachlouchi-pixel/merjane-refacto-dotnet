@@ -17,11 +17,11 @@ namespace Refacto.DotNet.Controllers.Entities
         [Column("available")]
         public int Available { get; set; }
 
-        [Column("type")]
-        public string? Type { get; set; }
+        [Column("product_type")]
+        public ProductType? Type { get; set; }
 
         [Column("name")]
-        public string? Name { get; set; }
+        public string Name { get; set; }
 
         [Column("expiry_date")]
         public DateTime? ExpiryDate { get; set; }
